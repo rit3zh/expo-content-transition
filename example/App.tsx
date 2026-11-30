@@ -2,124 +2,122 @@ import { Feather } from '@expo/vector-icons';
 import { NumericText } from 'expo-content-transition';
 import { useFonts } from 'expo-font';
 import * as React from 'react';
-import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 
 const FONT = {
-  regular: 'SFRounded-Regular',
   medium: 'SFRounded-Medium',
   bold: 'SFRounded-Bold',
 };
 
+const STEP = 25;
 const WORDS = ['Hello', 'Bonjour', 'Hola', 'Ciao', 'Hallo', 'Olá'];
-const STATUSES = ['Sending', 'Flower', 'Pops'];
-const PLANS = [
-  { name: 'Starter', price: 9 },
-  { name: 'Pro', price: 29 },
-  { name: 'Team', price: 99 },
-];
+
+function formatCurrency(amount: number) {
+  return `$${Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+}
 
 function IconButton({
   name,
+  disabled,
   onPress,
 }: {
   name: React.ComponentProps<typeof Feather>['name'];
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [styles.icon, pressed && { opacity: 0.5 }]}>
-      <Feather name={name} size={18} color="#111" />
+      disabled={disabled}
+      hitSlop={10}
+      style={({ pressed }) => [
+        styles.button,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}>
+      <Feather name={name} size={20} color="#111" />
     </Pressable>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={styles.row}>
+    <View style={styles.section}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.rowBody}>{children}</View>
+      {children}
     </View>
   );
 }
 
 export default function App() {
   const [loaded] = useFonts({
-    [FONT.regular]: require('./assets/sf-rounded-regular.otf'),
     [FONT.medium]: require('./assets/sf-rounded-medium.otf'),
     [FONT.bold]: require('./assets/sf-rounded-bold.otf'),
   });
 
-  const [count, setCount] = React.useState(0);
+  const [amount, setAmount] = React.useState(1240);
   const [word, setWord] = React.useState(0);
-  const [plan, setPlan] = React.useState(0);
-  const [status, setStatus] = React.useState(0);
 
   if (!loaded) return <View style={styles.screen} />;
-
-  const current = PLANS[plan]!;
 
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
 
-      <Row label="Counter">
-        <IconButton name="minus" onPress={() => setCount((c) => c - 1)} />
+      <Section label="Number">
         <NumericText
-          value={count}
+          value={formatCurrency(amount)}
           fontSize={56}
           fontFamily={FONT.bold}
           color="#111"
-          clip={false}
+          blurIntensity={3}
+          mode="custom"
           monospacedDigits
-          blur={true}
-          // blurIntensity={0}
           alignment="center"
-          style={styles.flex}
-          enterScale={0.2}
+          style={styles.value}
         />
-        <IconButton name="plus" onPress={() => setCount((c) => c + 1)} />
-      </Row>
-
-      <Row label="Words">
-        <NumericText
-          value={STATUSES[status]!}
-          fontSize={32}
-          fontFamily={FONT.bold}
-
-          color="#111"
-          blur
-          enterScale={0.19}
-          style={styles.flex}
-        />
-        <IconButton name="rotate-cw" onPress={() => setStatus((s) => (s + 1) % STATUSES.length)} />
-      </Row>
-
-      <Row label="Plan">
-        <IconButton
-          name="chevron-left"
-          onPress={() => setPlan((p) => (p + PLANS.length - 1) % PLANS.length)}
-        />
-        <View style={[styles.flex, styles.center]}>
-          <NumericText
-            value={`$${current.price}`}
-            fontSize={40}
-            fontFamily={FONT.bold}
-            color="#111"
-            monospacedDigits
-            alignment="center"
+        <View style={styles.controls}>
+          <IconButton
+            name="minus"
+            disabled={amount <= 0}
+            onPress={() => setAmount((a) => Math.max(0, a - STEP))}
           />
-          <NumericText
-            value={current.name}
-            fontSize={15}
-            fontFamily={FONT.medium}
-            color="#8E8E93"
-            alignment="center"
-          />
+          <IconButton name="plus" onPress={() => setAmount((a) => a + STEP)} />
         </View>
-        <IconButton name="chevron-right" onPress={() => setPlan((p) => (p + 1) % PLANS.length)} />
-      </Row>
+      </Section>
+
+      <Section label="Number · native">
+        <NumericText
+          mode="native"
+          value={formatCurrency(amount)}
+          fontSize={56}
+          fontFamily={FONT.bold}
+          color="#111"
+          monospacedDigits
+          alignment="center"
+          style={styles.value}
+        />
+      </Section>
+
+      <Section label="Text">
+        <NumericText
+          value={WORDS[word]!}
+          fontSize={40}
+          mode={Platform.OS === 'ios' ? 'native' : 'custom'}
+          fontFamily={FONT.bold}
+          color="#111"
+          blur={true}
+          direction="down"
+          travel={0.35}
+          blurIntensity={2}
+          style={styles.value}
+        />
+        <View style={styles.controls}>
+          <IconButton name="rotate-cw" onPress={() => setWord((w) => (w + 1) % WORDS.length)} />
+        </View>
+      </Section>
     </View>
   );
 }
@@ -128,12 +126,12 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#fff',
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 44,
+    paddingHorizontal: 24,
+    gap: 56,
   },
-  row: { gap: 10 },
-  rowBody: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  section: { alignSelf: 'center', alignItems: 'center', gap: 16 },
   label: {
     fontFamily: FONT.medium,
     fontSize: 13,
@@ -141,14 +139,16 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  icon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  value: { alignSelf: 'center' },
+  controls: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
+  button: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#F2F2F7',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flex: { flex: 1 },
-  center: { alignItems: 'center' },
+  pressed: { opacity: 0.6, transform: [{ scale: 0.94 }] },
+  disabled: { opacity: 0.3 },
 });
