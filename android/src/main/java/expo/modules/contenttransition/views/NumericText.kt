@@ -1,11 +1,15 @@
 package expo.modules.contenttransition.views
 
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,8 +29,11 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.ParentDataModifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -42,6 +49,7 @@ import expo.modules.contenttransition.glyphs.GlyphTypesetter
 import expo.modules.contenttransition.records.NumericTextSpec
 import expo.modules.contenttransition.records.TransitionShape
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
 import kotlin.math.ceil
 
 private const val MAX_FRAME_SECONDS = 1f / 15f
@@ -110,11 +118,18 @@ internal fun NumericText(
     }
   }
 
+  val hostView = LocalView.current
+  val shiftTracker = remember(hostView, engine) { LayoutShiftTracker(hostView, engine) }
+  DisposableEffect(shiftTracker) {
+    shiftTracker.attach()
+    onDispose { shiftTracker.detach() }
+  }
+
   val resolvedColor = color.takeOrElse { style.color.takeOrElse { Color.Black } }
   val measurePolicy = remember(engine) { NumericTextMeasurePolicy(engine) }
 
   Layout(
-    modifier = modifier,
+    modifier = modifier.onPlaced { shiftTracker.layoutX = it.positionInRoot().x },
     measurePolicy = measurePolicy,
     content = {
       for (glyph in engine.glyphs) {
@@ -161,7 +176,7 @@ private fun Modifier.maskedGlyph(
   color: Color,
   blurEnabled: Boolean
 ): Modifier = graphicsLayer {
-  translationX = engine.anchorX + state.x.value - state.padX
+  translationX = engine.anchorX + engine.shiftX + state.x.value - state.padX
   translationY = engine.anchorY - state.padY
   alpha = state.presence
   compositingStrategy = if (state.isDisplaced) {
@@ -194,7 +209,7 @@ private fun Modifier.freeGlyph(
   blurEnabled: Boolean
 ): Modifier = graphicsLayer {
   val currentScale = state.scale.value
-  translationX = engine.anchorX + state.x.value - state.padX
+  translationX = engine.anchorX + engine.shiftX + state.x.value - state.padX
   translationY = engine.anchorY - state.padY + state.offset.value * state.travel
   scaleX = currentScale
   scaleY = currentScale
@@ -206,6 +221,74 @@ private fun Modifier.freeGlyph(
 }.drawBehind {
   val layout = state.layout ?: return@drawBehind
   drawText(layout, color = color, topLeft = Offset(state.drawX, state.drawY))
+}
+
+// React Native sizes this view from the text, then moves it into place (e.g. re-centres it) a frame
+// or two after a change. The glyphs are laid out relative to the view, so without this they would
+// jump with it before the transition plays. Before each frame is drawn this checks where the
+// alignment anchor sits on screen and, if the view moved just after a change, has the engine hold
+// the text where it was and glide it to its new place.
+private class LayoutShiftTracker(
+  private val view: View,
+  private val engine: GlyphTransitionEngine
+) : ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
+  // This layout's x within the host view.
+  var layoutX = 0f
+
+  private var lastAnchor = Float.NaN
+  private var observer: ViewTreeObserver? = null
+
+  fun attach() {
+    view.addOnAttachStateChangeListener(this)
+    if (view.isAttachedToWindow) register()
+  }
+
+  fun detach() {
+    view.removeOnAttachStateChangeListener(this)
+    unregister()
+  }
+
+  override fun onViewAttachedToWindow(v: View) = register()
+
+  override fun onViewDetachedFromWindow(v: View) = unregister()
+
+  private fun register() {
+    unregister()
+    lastAnchor = Float.NaN
+    observer = view.viewTreeObserver.also { it.addOnPreDrawListener(this) }
+  }
+
+  private fun unregister() {
+    observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(this)
+    observer = null
+  }
+
+  override fun onPreDraw(): Boolean {
+    val anchor = offsetInWindow(view) + layoutX + engine.anchorX
+    val previous = lastAnchor
+    lastAnchor = anchor
+
+    val dx = previous - anchor
+    if (previous.isNaN() || abs(dx) < 0.5f || !engine.isTransitionRecent()) return true
+
+    engine.absorbLayoutShift(dx)
+    // Push the new offset to the glyph layers now, and skip this one frame so the moved view is
+    // never drawn without it.
+    Snapshot.sendApplyNotifications()
+    return false
+  }
+
+  // The view's offset in the window from layout alone: scrolling and transforms are left out, so
+  // only a real layout move registers.
+  private fun offsetInWindow(view: View): Float {
+    var x = 0f
+    var current: View? = view
+    while (current != null) {
+      x += current.left
+      current = current.parent as? View
+    }
+    return x
+  }
 }
 
 private class NumericTextMeasurePolicy(private val engine: GlyphTransitionEngine) : MeasurePolicy {
