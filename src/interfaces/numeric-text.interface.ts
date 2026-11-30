@@ -1,6 +1,6 @@
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
-import type { TNumericTextAlignment } from '../types';
+import type { TNumericTextAlignment, TNumericTextMode } from '../types';
 import type { INumericTextTransitionProps } from './numeric-text-transition.interface';
 import type { INumericTextTypographyProps } from './numeric-text-typography.interface';
 
@@ -10,6 +10,23 @@ interface INumericText extends INumericTextTypographyProps, INumericTextTransiti
    * and animating all happen natively.
    */
   value: string | number;
+  /**
+   * Which renderer drives the transition.
+   *
+   * - `custom` — the glyph engine in this library. Every transition prop applies.
+   * - `native` — SwiftUI's own `Text` with `.contentTransition(.numericText())`, for the exact
+   *   system look. Only `direction`, `duration`, `bounce` and `animated` shape the motion;
+   *   `enterScale`, `travel`, `blur`, `blurIntensity`, `maxBlurRadius` and `clip` are ignored.
+   *   When `duration` and `bounce` are unset it uses SwiftUI's `.smooth` spring (500 ms, no
+   *   bounce) rather than the custom defaults.
+   *
+   * On Android, which has no system equivalent, `native` is a reproduction of the SwiftUI
+   * transition (per-glyph springs, ink-based roll and blur, word-aware pairing for text) under the
+   * same prop rules. Web always uses `custom`.
+   *
+   * @default 'custom'
+   */
+  mode?: TNumericTextMode;
   /**
    * Horizontal alignment of the line inside the component's bounds. Also settable through
    * `style.textAlign`.
@@ -35,6 +52,7 @@ interface INumericText extends INumericTextTypographyProps, INumericTextTransiti
 
 interface INativeNumericTextProps extends INumericTextTypographyProps {
   value: string;
+  mode: TNumericTextMode | null;
   alignment: TNumericTextAlignment | null;
   decimalSeparator: string | null;
   direction: INumericText['direction'] | null;
