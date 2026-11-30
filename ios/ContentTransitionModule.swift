@@ -5,6 +5,7 @@ public class ContentTransitionModule: Module {
     Name("ContentTransition")
 
     View(NumericTextView.self) {
+      Prop("mode") { (view: NumericTextView, value: String?) in view.mode = value }
       Prop("value") { (view: NumericTextView, value: String?) in view.value = value ?? "" }
       Prop("alignment") { (view: NumericTextView, value: String?) in view.alignment = value }
       Prop("decimalSeparator") { (view: NumericTextView, value: String?) in
