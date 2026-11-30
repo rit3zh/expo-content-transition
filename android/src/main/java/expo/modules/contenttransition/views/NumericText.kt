@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import expo.modules.contenttransition.animation.TransitionSprings
 import expo.modules.contenttransition.enums.NumericTextAlignment
+import expo.modules.contenttransition.enums.NumericTextMode
 import expo.modules.contenttransition.enums.TransitionDirection
 import expo.modules.contenttransition.glyphs.GlyphState
 import expo.modules.contenttransition.glyphs.GlyphTransitionEngine
@@ -50,6 +52,7 @@ internal fun NumericText(
   modifier: Modifier = Modifier,
   style: TextStyle = TextStyle.Default,
   color: Color = Color.Unspecified,
+  mode: NumericTextMode = NumericTextMode.Custom,
   alignment: NumericTextAlignment = NumericTextAlignment.Start,
   direction: TransitionDirection = TransitionDirection.Automatic,
   decimalSeparator: Char = '.',
@@ -71,6 +74,7 @@ internal fun NumericText(
   val engine = remember { GlyphTransitionEngine() }
   val spec = NumericTextSpec(
     text = text,
+    mode = mode,
     alignment = alignment,
     direction = direction,
     decimalSeparator = decimalSeparator,
@@ -176,7 +180,7 @@ private fun Modifier.maskedGlyph(
   val currentScale = state.scale.value
   withTransform({
     translate(top = state.offset.value * state.travel)
-    scale(currentScale, currentScale, pivot = center)
+    scale(currentScale, currentScale, pivot = state.scalePivot ?: center)
   }) {
     drawText(layout, color = color, topLeft = Offset(state.drawX, state.drawY))
   }
@@ -194,6 +198,9 @@ private fun Modifier.freeGlyph(
   translationY = engine.anchorY - state.padY + state.offset.value * state.travel
   scaleX = currentScale
   scaleY = currentScale
+  transformOrigin = state.scalePivot?.let {
+    TransformOrigin(it.x / state.viewportWidth, it.y / state.viewportHeight)
+  } ?: TransformOrigin.Center
   alpha = state.presence
   renderEffect = state.blurEffect(blurEnabled)
 }.drawBehind {
