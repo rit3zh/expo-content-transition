@@ -88,19 +88,6 @@ export default function App() {
         </View>
       </Section>
 
-      <Section label="Number · native">
-        <NumericText
-          mode="native"
-          value={formatCurrency(amount)}
-          fontSize={56}
-          fontFamily={FONT.bold}
-          color="#111"
-          monospacedDigits
-          alignment="center"
-          style={styles.value}
-        />
-      </Section>
-
       <Section label="Text">
         <NumericText
           value={WORDS[word]!}
@@ -110,7 +97,6 @@ export default function App() {
           color="#111"
           blur={true}
           direction="down"
-          travel={0.35}
           blurIntensity={2}
           style={styles.value}
         />
