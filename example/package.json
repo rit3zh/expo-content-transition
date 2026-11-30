@@ -4,9 +4,9 @@
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~56.0.21",
-    "@expo/ui": "~56.0.25",
+    "@expo/ui": "~56.0.26",
     "@expo/vector-icons": "^15.0.2",
-    "expo": "~56.0.17",
+    "expo": "~56.0.24",
     "expo-font": "~56.0.7",
     "react": "19.2.3",
     "react-dom": "19.2.3",
