@@ -10,6 +10,7 @@ export type {
 export type {
   TNumericTextAlignment,
   TNumericTextDirection,
+  TNumericTextMode,
   TNumericTextFontStyle,
   TNumericTextFontWeight,
   TComponentName,
@@ -24,6 +25,7 @@ export type {
 export type {
   TNumericTextAlignment as NumericTextAlignment,
   TNumericTextDirection as NumericTextDirection,
+  TNumericTextMode as NumericTextMode,
   TNumericTextFontStyle as NumericTextFontStyle,
   TNumericTextFontWeight as NumericTextFontWeight,
 } from '../types';
