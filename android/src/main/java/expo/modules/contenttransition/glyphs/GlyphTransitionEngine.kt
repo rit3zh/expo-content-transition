@@ -1,10 +1,12 @@
 package expo.modules.contenttransition.glyphs
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
+import expo.modules.contenttransition.animation.SpringValue
 import expo.modules.contenttransition.animation.TransitionSprings
 import expo.modules.contenttransition.enums.NumericTextAlignment
 import expo.modules.contenttransition.enums.NumericTextMode
@@ -41,6 +43,25 @@ internal class GlyphTransitionEngine {
 
   var anchorX by mutableFloatStateOf(0f)
   var anchorY by mutableFloatStateOf(0f)
+
+  // React Native moves the view to its new layout position (e.g. re-centres it) a frame or two
+  // after the size changes. This offset absorbs that move so the text stays where it was on screen,
+  // then glides to its new place on the position spring.
+  private val shift = SpringValue(
+    TransitionSprings.of(
+      NumericTextMode.Custom,
+      TransitionSprings.REFERENCE_DURATION,
+      TransitionSprings.DEFAULT_BOUNCE
+    ).position,
+    0f,
+    epsilon = 0.05f
+  )
+  val shiftX: Float
+    get() = shift.value
+
+  // Uptime of the last animated change; layout moves are only absorbed shortly after one.
+  var lastTransitionMillis: Long = -1L
+    private set
 
   var contentWidth: Float = 0f
     private set
@@ -87,6 +108,7 @@ internal class GlyphTransitionEngine {
     if (!springs.matches(spec.mode, spec.duration, spec.bounce)) {
       springs = TransitionSprings.of(spec.mode, spec.duration, spec.bounce)
       glyphs.forEach { it.adoptSprings(springs) }
+      shift.spring = springs.position
     }
 
     alignment = spec.alignment
@@ -106,11 +128,17 @@ internal class GlyphTransitionEngine {
     live = when {
       !animate -> rebuild(line, density, shape, wordPairing)
       mode == NumericTextMode.Native -> reconcile(line, density, shape, wordPairing, typesetter.isRtl)
-      else -> reconcileBySlot(line, density, shape)
+      else -> reconcileBySlot(line, density, shape, slideIntoSlots = !textMode)
     }
 
     if (!spec.blurActive) {
       glyphs.forEach { it.clearBlur() }
+    }
+
+    if (animate && spec.text != currentText) {
+      lastTransitionMillis = SystemClock.uptimeMillis()
+    } else if (!animate) {
+      shift.snapTo(0f)
     }
 
     composePresence()
@@ -155,6 +183,10 @@ internal class GlyphTransitionEngine {
       index++
     }
 
+    if (shift.tick(deltaTime)) {
+      running = true
+    }
+
     if (populationChanged) {
       layoutRevision++
     }
@@ -162,6 +194,21 @@ internal class GlyphTransitionEngine {
     composePresence()
     isRunning = running
     return running
+  }
+
+  // Whether a layout move now belongs to the transition that just started.
+  fun isTransitionRecent(now: Long = SystemClock.uptimeMillis()): Boolean =
+    lastTransitionMillis >= 0L &&
+      now - lastTransitionMillis < (springs.duration * 1000f).toLong().coerceAtLeast(MIN_SHIFT_WINDOW_MS)
+
+  // Keeps the text where it was on screen after the view moved by `dx`, then lets it glide home.
+  fun absorbLayoutShift(dx: Float) {
+    shift.write(shift.value + dx, shift.velocity)
+    shift.retarget(0f)
+    if (!isRunning) {
+      isRunning = true
+      wakeSignal++
+    }
   }
 
   fun resolveWidth(constraintMin: Int, constraintMax: Int): Int =
@@ -290,10 +337,16 @@ internal class GlyphTransitionEngine {
   // The iOS glyph engine's reconcile. A glyph stays when the same character sits in the same slot;
   // a new one in an occupied slot starts where the slot's previous glyph stood and slides over, and
   // the glyphs leaving follow their slot to its new place while they fade.
+  // `slideIntoSlots`: a new glyph starts where its predecessor stood and slides to its own place.
+  // That suits digits, whose slots barely move, but in proportional text the same position in two
+  // words sits at a different x, so letters would slide sideways (e.g. "Hola" -> "Ciao"). Text is
+  // replaced in place instead: each new letter rolls in where it settles, each old one rolls out
+  // where it stood.
   private fun reconcileBySlot(
     line: TypesetLine,
     density: Float,
-    shape: TransitionShape
+    shape: TransitionShape,
+    slideIntoSlots: Boolean
   ): List<GlyphState?> {
     val buckets = HashMap<MatchKey, ArrayList<GlyphState>>(glyphs.size)
     val occupied = HashMap<GlyphSlot, GlyphState>()
@@ -342,7 +395,7 @@ internal class GlyphTransitionEngine {
       state.slot = placement.slot
       state.updateMetrics(placement, line, density, shape, mode)
       val predecessor = occupied[placement.slot]
-      if (predecessor != null) {
+      if (slideIntoSlots && predecessor != null) {
         state.x.reset(predecessor.x.value, target)
       } else {
         state.x.snapTo(target)
@@ -354,9 +407,11 @@ internal class GlyphTransitionEngine {
     }
 
     val departing = glyphs.filter { it.invalid }.sortedBy { it.x.value }
-    for (state in departing) {
-      val target = state.slot?.let { slotTargets[it] } ?: continue
-      state.x.retarget(target)
+    if (slideIntoSlots) {
+      for (state in departing) {
+        val target = state.slot?.let { slotTargets[it] } ?: continue
+        state.x.retarget(target)
+      }
     }
 
     val count = max(arriving.size, departing.size)
@@ -572,3 +627,5 @@ internal class GlyphTransitionEngine {
     const val SEQUENCE_LENGTH = 0.85f
   }
 }
+
+private const val MIN_SHIFT_WINDOW_MS = 250L
