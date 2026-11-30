@@ -1,5 +1,7 @@
 const NUMERIC_TEXT_ALIGNMENTS = ['start', 'center', 'end'] as const;
 
+const NUMERIC_TEXT_MODES = ['custom', 'native'] as const;
+
 const NUMERIC_TEXT_DIRECTIONS = ['auto', 'up', 'down'] as const;
 
 const NUMERIC_TEXT_FONT_STYLES = ['normal', 'italic'] as const;
@@ -35,6 +37,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 export {
   NUMERIC_TEXT_ALIGNMENTS,
+  NUMERIC_TEXT_MODES,
   NUMERIC_TEXT_DIRECTIONS,
   NUMERIC_TEXT_FONT_STYLES,
   NUMERIC_TEXT_FONT_WEIGHTS,
