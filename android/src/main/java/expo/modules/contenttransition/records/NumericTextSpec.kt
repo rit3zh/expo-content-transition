@@ -1,11 +1,12 @@
 package expo.modules.contenttransition.records
 
-import expo.modules.contenttransition.animation.TransitionSprings
 import expo.modules.contenttransition.enums.NumericTextAlignment
+import expo.modules.contenttransition.enums.NumericTextMode
 import expo.modules.contenttransition.enums.TransitionDirection
 
 internal data class NumericTextSpec(
   val text: String,
+  val mode: NumericTextMode,
   val alignment: NumericTextAlignment,
   val direction: TransitionDirection,
   val decimalSeparator: Char,
@@ -20,8 +21,4 @@ internal data class NumericTextSpec(
 
   val effectiveShape: TransitionShape
     get() = if (blurActive) shape else shape.copy(blurIntensity = 0f)
-
-  companion object {
-    const val REFERENCE_DURATION = TransitionSprings.REFERENCE_DURATION
-  }
 }
