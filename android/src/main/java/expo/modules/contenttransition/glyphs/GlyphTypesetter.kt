@@ -1,5 +1,6 @@
 package expo.modules.contenttransition.glyphs
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -16,8 +17,16 @@ internal class GlyphTypesetter(
   private val layoutDirection: LayoutDirection
 ) {
   private val glyphCache = HashMap<String, TextLayoutResult>()
+  private val inkCache = HashMap<String, Rect>()
+
+  val isRtl: Boolean
+    get() = layoutDirection == LayoutDirection.Rtl
 
   fun glyphLayout(unit: String): TextLayoutResult = glyphCache.getOrPut(unit) { measure(unit) }
+
+  fun glyphInk(unit: String): Rect = inkCache.getOrPut(unit) {
+    glyphLayout(unit).getPathForRange(0, unit.length).getBounds()
+  }
 
   fun typeset(text: String, decimalSeparator: Char, leftAnchored: Boolean): TypesetLine {
     val units = GlyphSlots.splitUnits(text)
@@ -50,7 +59,8 @@ internal class GlyphTypesetter(
           slot = slots[index],
           x = x,
           advance = advance,
-          layout = glyphLayout(unit)
+          layout = glyphLayout(unit),
+          ink = glyphInk(unit)
         )
       )
       offset = next
