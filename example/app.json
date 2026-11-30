@@ -24,7 +24,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "./plugins/withPodsDeploymentTarget",
+      "./plugins/withSceneLifecycle"
     ]
   }
 }
