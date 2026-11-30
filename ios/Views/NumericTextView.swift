@@ -2,8 +2,10 @@ import ExpoModulesCore
 import UIKit
 
 public final class NumericTextView: ExpoView {
-  private let label = NumericTextLabel()
+  private var customLabel: NumericTextLabel?
+  private var nativeLabel: NativeNumericTextLabel?
 
+  var mode: String?
   var value: String = ""
   var alignment: String?
   var decimalSeparator: String?
@@ -33,18 +35,37 @@ public final class NumericTextView: ExpoView {
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     clipsToBounds = false
-    addSubview(label)
-    label.onContentSizeChange = { [weak self] size in
-      self?.setViewSize(size)
-    }
   }
 
   public override func layoutSubviews() {
     super.layoutSubviews()
-    label.frame = bounds
+    customLabel?.frame = bounds
+    nativeLabel?.frame = bounds
   }
 
   func applyProps() {
+    switch NumericTextMode(propValue: mode) {
+    case .custom: applyCustom()
+    case .native: applyNative()
+    }
+  }
+
+  private func applyCustom() {
+    nativeLabel?.removeFromSuperview()
+    nativeLabel = nil
+
+    let label: NumericTextLabel
+    if let customLabel {
+      label = customLabel
+    } else {
+      label = NumericTextLabel(frame: bounds)
+      label.onContentSizeChange = { [weak self] size in
+        self?.setViewSize(size)
+      }
+      addSubview(label)
+      customLabel = label
+    }
+
     let spec = NumericTextSpec(
       text: value,
       alignment: NumericTextAlignment(propValue: alignment),
@@ -64,6 +85,37 @@ public final class NumericTextView: ExpoView {
     )
 
     label.update(spec: spec, typesetter: typesetter, color: color ?? .label)
+  }
+
+  private func applyNative() {
+    customLabel?.removeFromSuperview()
+    customLabel = nil
+
+    let label: NativeNumericTextLabel
+    if let nativeLabel {
+      label = nativeLabel
+    } else {
+      label = NativeNumericTextLabel(frame: bounds)
+      label.onContentSizeChange = { [weak self] size in
+        self?.setViewSize(size)
+      }
+      addSubview(label)
+      nativeLabel = label
+    }
+
+    let typesetter = typesetter
+    label.update(
+      text: value,
+      font: typesetter.font,
+      kerning: CGFloat(letterSpacing ?? 0),
+      color: color ?? .label,
+      alignment: NumericTextAlignment(propValue: alignment),
+      direction: TransitionDirection(rawValue: direction ?? "") ?? .auto,
+      decimalSeparator: decimalSeparator?.first ?? ".",
+      animated: animated ?? true,
+      duration: duration,
+      bounce: bounce
+    )
   }
 
   private var typesetter: GlyphTypesetter {
