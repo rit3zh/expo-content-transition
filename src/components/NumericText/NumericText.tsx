@@ -17,6 +17,7 @@ const NumericTextBase: React.FC<INumericText> & React.FunctionComponent<INumeric
     <NativeNumericTextView
       {...typography}
       value={toDisplayValue(value)}
+      mode={props.mode ?? null}
       alignment={alignment ?? null}
       decimalSeparator={props.decimalSeparator ?? null}
       direction={props.direction ?? null}
